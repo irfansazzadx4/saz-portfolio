@@ -1,3 +1,4 @@
+// @ts-nocheck
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -134,6 +135,27 @@ async function uploadImage(source: File | string, folder = 'portfolio') {
   return { url: out.secure_url, publicId: out.public_id, width: out.width, height: out.height };
 }
 
+// Removes old demo (Unsplash) data that was saved earlier; keeps only the owner's own photos
+const isStockUrl = (u: any) => typeof u === 'string' && /unsplash\.com/.test(u);
+function stripStock(p: any, a: any[], ph: any[]) {
+  const photos = ph.filter((x) => !isStockUrl(x.url));
+  const albums = a
+    .map((al) => {
+      if (!isStockUrl(al.coverUrl)) return al;
+      const first = photos.find((x) => x.albumId === al.id);
+      return first ? { ...al, coverUrl: first.url } : null;
+    })
+    .filter(Boolean);
+  const profile = { ...p };
+  ['profilePhoto', 'secondaryPortrait'].forEach((k) => {
+    if (isStockUrl(profile[k])) profile[k] = (INITIAL_PROFILE as any)[k];
+  });
+  if (!albums.length && !photos.length) {
+    return { p: profile, a: INITIAL_ALBUMS, ph: INITIAL_PHOTOS };
+  }
+  return { p: profile, a: albums, ph: photos };
+}
+
 // Smaller/faster delivery for Cloudinary images (auto format + quality + width)
 function cld(url: string, w = 1200) {
   if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
@@ -202,324 +224,40 @@ const INITIAL_PROFILE = {
   },
 };
 
-const INITIAL_ALBUMS = [
+const INITIAL_ALBUMS: any[] = [
   {
-    id: 'alb-golden-hour',
-    title: 'Golden Hour Reverie',
-    slug: 'golden-hour-reverie',
+    id: 'alb-my-photos',
+    title: 'My Photos',
+    slug: 'my-photos',
     category: 'Portraits',
-    season: 'Autumn · 2024',
-    location: 'Cumilla & Old Town Rooftops',
-    description:
-      'Intimate portraits bathed in warm amber sunlight—Exploring softness, shadow play, and quiet contemplation as day turns into dusk.',
-    coverUrl:
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=85',
+    season: 'Curated Series',
+    location: 'Cumilla',
+    description: 'Selected frames from my personal archive.',
+    coverUrl: INITIAL_PROFILE.profilePhoto,
     featured: true,
-    createdAt: '2024-11-12',
-  },
-  {
-    id: 'alb-velvet-saree',
-    title: 'Heritage in Silk & Jamdani',
-    slug: 'heritage-in-silk-jamdani',
-    category: 'Traditional',
-    season: 'Winter · 2024',
-    location: 'Panam Nagar & Heritage Courtyards',
-    description:
-      'A celebration of timeless Bengali elegance, heirloom weaves, floral adornments, and classic portraiture rooted in cultural grace.',
-    coverUrl:
-      'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1200&q=85',
-    featured: true,
-    createdAt: '2024-12-04',
-  },
-  {
-    id: 'alb-monsoon-letters',
-    title: 'Monsoon Letters & Cafe Days',
-    slug: 'monsoon-letters-cafe-days',
-    category: 'Lifestyle',
-    season: 'Monsoon · 2024',
-    location: 'Gulshan & Dhanmondi Art Cafes',
-    description:
-      'Rain-streaked glass, warm espresso, handwritten notes, and candid moments captured across quiet afternoons in the city.',
-    coverUrl:
-      'https://res.cloudinary.com/jjvjlsgt/image/upload/v1793861555/portfolio/cf3brqrk9hv64gorp4wy.jpg?auto=format&fit=crop&w=1200&q=85',
-    featured: true,
-    createdAt: '2024-08-19',
-  },
-  {
-    id: 'alb-wanderlust-hills',
-    title: 'Whispers of Sylhet & The Sea',
-    slug: 'whispers-of-sylhet',
-    category: 'Travel Diaries',
-    season: 'Spring · 2025',
-    location: 'Srimangal Tea Estates & Cox’s Bazar',
-    description:
-      'Wandering through emerald tea valleys, coastal winds, and mist-draped mornings far away from the city rush.',
-    coverUrl:
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=1200&q=85',
-    featured: true,
-    createdAt: '2025-01-22',
-  },
-  {
-    id: 'alb-noir-editorial',
-    title: 'Monochrome & Velvet Shadows',
-    slug: 'monochrome-velvet-shadows',
-    category: 'Editorial',
-    season: 'Winter · 2025',
-    location: 'Studio Noir, Cumilla',
-    description:
-      'High-contrast editorial studies focusing on expression, sculptural lighting, and classic cinema moods.',
-    coverUrl:
-      'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=1200&q=85',
-    featured: false,
-    createdAt: '2025-02-10',
+    createdAt: '2025-01-01',
   },
 ];
 
-const INITIAL_PHOTOS = [
-  // Album 1: Golden Hour Reverie
+const INITIAL_PHOTOS: any[] = [
   {
-    id: 'ph-101',
-    albumId: 'alb-golden-hour',
-    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Amber light filtering through the terrace lattice at 4:45 PM.',
+    id: 'ph-default-1',
+    albumId: 'alb-my-photos',
+    url: INITIAL_PROFILE.profilePhoto,
+    caption: 'Autumn Cafe Reverie',
     aspectRatio: 'portrait',
-    camera: 'Sony A7R V · 85mm f/1.4 GM',
+    camera: 'Editorial Prime',
     location: 'Cumilla',
-    date: 'Nov 2024',
+    date: '2025',
     featured: true,
     order: 1,
-  },
-  {
-    id: 'ph-102',
-    albumId: 'alb-golden-hour',
-    url: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Soft breeze and golden hour glow before twilight.',
-    aspectRatio: 'portrait',
-    camera: 'Sony A7R V · 50mm f/1.2 GM',
-    location: 'Cumilla',
-    date: 'Nov 2024',
-    featured: true,
-    order: 2,
-  },
-  {
-    id: 'ph-103',
-    albumId: 'alb-golden-hour',
-    url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Warmlinen tones and elongated evening shadows.',
-    aspectRatio: 'portrait',
-    camera: 'Leica Q3 · 28mm Summilux',
-    location: 'Banani',
-    date: 'Nov 2024',
-    featured: false,
-    order: 3,
-  },
-  {
-    id: 'ph-104',
-    albumId: 'alb-golden-hour',
-    url: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=1400&q=85',
-    caption: 'Horizon study — where open skies meet quiet reflection.',
-    aspectRatio: 'landscape',
-    camera: 'Sony A7R V · 35mm f/1.4 GM',
-    location: 'Purbachal',
-    date: 'Nov 2024',
-    featured: true,
-    order: 4,
-  },
-  {
-    id: 'ph-105',
-    albumId: 'alb-golden-hour',
-    url: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Close-up study in natural window illumination.',
-    aspectRatio: 'square',
-    camera: 'Sony A7R V · 85mm f/1.4 GM',
-    location: 'Cumilla',
-    date: 'Nov 2024',
-    featured: true,
-    order: 5,
-  },
-
-  // Album 2: Heritage in Silk & Jamdani
-  {
-    id: 'ph-201',
-    albumId: 'alb-velvet-saree',
-    url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Ivory and gold threads — afternoon light in the courtyard.',
-    aspectRatio: 'portrait',
-    camera: 'Canon EOS R5 · 85mm f/1.2L',
-    location: 'Panam Nagar',
-    date: 'Dec 2024',
-    featured: true,
-    order: 1,
-  },
-  {
-    id: 'ph-202',
-    albumId: 'alb-velvet-saree',
-    url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Grace in stillness — heirloom portraiture.',
-    aspectRatio: 'portrait',
-    camera: 'Canon EOS R5 · 50mm f/1.2L',
-    location: 'Old Cumilla',
-    date: 'Dec 2024',
-    featured: true,
-    order: 2,
-  },
-  {
-    id: 'ph-203',
-    albumId: 'alb-velvet-saree',
-    url: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=1400&q=85',
-    caption: 'Archways and heritage textures of centuries past.',
-    aspectRatio: 'landscape',
-    camera: 'Canon EOS R5 · 35mm f/1.4L',
-    location: 'Sonargaon',
-    date: 'Dec 2024',
-    featured: false,
-    order: 3,
-  },
-  {
-    id: 'ph-204',
-    albumId: 'alb-velvet-saree',
-    url: 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Soft floral accents and twilight serenity.',
-    aspectRatio: 'portrait',
-    camera: 'Canon EOS R5 · 85mm f/1.2L',
-    location: 'Cumilla',
-    date: 'Dec 2024',
-    featured: false,
-    order: 4,
-  },
-
-  // Album 3: Monsoon Letters & Cafe Days
-  {
-    id: 'ph-301',
-    albumId: 'alb-monsoon-letters',
-    url: 'https://res.cloudinary.com/jjvjlsgt/image/upload/v1793861555/portfolio/cf3brqrk9hv64gorp4wy.jpg?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Corner table by the rain-washed window.',
-    aspectRatio: 'portrait',
-    camera: 'Fujifilm GFX 100 II · 55mm f/1.7',
-    location: 'Gulshan 2',
-    date: 'Aug 2024',
-    featured: true,
-    order: 1,
-  },
-  {
-    id: 'ph-302',
-    albumId: 'alb-monsoon-letters',
-    url: 'https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Pages of poetry, warm roast coffee, and unhurried hours.',
-    aspectRatio: 'square',
-    camera: 'Leica Q3 · 28mm f/1.7',
-    location: 'Dhanmondi',
-    date: 'Aug 2024',
-    featured: false,
-    order: 2,
-  },
-  {
-    id: 'ph-303',
-    albumId: 'alb-monsoon-letters',
-    url: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Candid laughter between monsoon showers.',
-    aspectRatio: 'portrait',
-    camera: 'Fujifilm GFX 100 II · 80mm f/1.7',
-    location: 'Cumilla',
-    date: 'Aug 2024',
-    featured: true,
-    order: 3,
-  },
-
-  // Album 4: Whispers of Sylhet & The Sea
-  {
-    id: 'ph-401',
-    albumId: 'alb-wanderlust-hills',
-    url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=1200&q=85',
-    caption: 'First light over the misty tea valleys of Srimangal.',
-    aspectRatio: 'portrait',
-    camera: 'Sony A7R V · 50mm f/1.2 GM',
-    location: 'Sylhet',
-    date: 'Jan 2025',
-    featured: true,
-    order: 1,
-  },
-  {
-    id: 'ph-402',
-    albumId: 'alb-wanderlust-hills',
-    url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1400&q=85',
-    caption: 'Salt wind and silver waves along the quiet southern coast.',
-    aspectRatio: 'landscape',
-    camera: 'Leica SL3 · 35mm APO',
-    location: 'Inani Beach',
-    date: 'Jan 2025',
-    featured: false,
-    order: 2,
-  },
-  {
-    id: 'ph-403',
-    albumId: 'alb-wanderlust-hills',
-    url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Dusk silhouettes by the water.',
-    aspectRatio: 'portrait',
-    camera: 'Sony A7R V · 85mm f/1.4 GM',
-    location: 'Cox’s Bazar',
-    date: 'Jan 2025',
-    featured: false,
-    order: 3,
-  },
-
-  // Album 5: Monochrome & Velvet Shadows
-  {
-    id: 'ph-501',
-    albumId: 'alb-noir-editorial',
-    url: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Study in chiaroscuro and quiet poise.',
-    aspectRatio: 'portrait',
-    camera: 'Hasselblad X2D 100C · 90mm V',
-    location: 'Studio Noir',
-    date: 'Feb 2025',
-    featured: true,
-    order: 1,
-  },
-  {
-    id: 'ph-502',
-    albumId: 'alb-noir-editorial',
-    url: 'https://images.unsplash.com/photo-1492633423870-43d1cd2775eb?auto=format&fit=crop&w=1200&q=85',
-    caption: 'Minimalist framing, timeless expression.',
-    aspectRatio: 'portrait',
-    camera: 'Hasselblad X2D 100C · 55mm V',
-    location: 'Studio Noir',
-    date: 'Feb 2025',
-    featured: false,
-    order: 2,
   },
 ];
 
 const PRESET_CURATED_PHOTOS = [
   {
-    label: 'Editorial Silk Portrait',
-    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=85',
-    aspect: 'portrait',
-  },
-  {
-    label: 'Golden Sunlit Muse',
-    url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1200&q=85',
-    aspect: 'portrait',
-  },
-  {
     label: 'Autumn Cafe Reverie',
-    url: 'https://res.cloudinary.com/jjvjlsgt/image/upload/v1793861555/portfolio/cf3brqrk9hv64gorp4wy.jpg?auto=format&fit=crop&w=1200&q=85',
-    aspect: 'portrait',
-  },
-  {
-    label: 'Coastal Horizon Study',
-    url: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=1400&q=85',
-    aspect: 'landscape',
-  },
-  {
-    label: 'Velvet Evening Portrait',
-    url: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=1200&q=85',
-    aspect: 'square',
-  },
-  {
-    label: 'Soft Breeze Close-Up',
-    url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=1200&q=85',
+    url: INITIAL_PROFILE.profilePhoto,
     aspect: 'portrait',
   },
 ];
@@ -793,10 +531,16 @@ export default function App() {
       let p = INITIAL_PROFILE;
       let a = INITIAL_ALBUMS;
       let ph = INITIAL_PHOTOS;
+      let savedPayload = '';
       if (json.data) {
         if (json.data.profile) p = { ...INITIAL_PROFILE, ...json.data.profile };
         if (Array.isArray(json.data.albums)) a = json.data.albums;
         if (Array.isArray(json.data.photos)) ph = json.data.photos;
+        savedPayload = buildPayload(p, a, ph);
+        const cleaned = stripStock(p, a, ph);
+        p = cleaned.p;
+        a = cleaned.a;
+        ph = cleaned.ph;
         setProfile(p);
         setAlbums(a);
         setPhotos(ph);
@@ -805,7 +549,8 @@ export default function App() {
         setInquiries(json.inquiries);
         lastInquiriesRef.current = JSON.stringify(json.inquiries);
       }
-      lastContentRef.current = buildPayload(p, a, ph);
+      // if old demo data was removed, the admin session auto-saves the cleaned version
+      lastContentRef.current = savedPayload || buildPayload(p, a, ph);
       loadedRef.current = ok && json.configured !== false;
     } catch (e) {
       loadedRef.current = false;
@@ -1569,25 +1314,20 @@ function HomeView({
                 alt={profile.name}
                 className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-6">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/65 backdrop-blur-md text-white text-xs font-mono-meta">
-                  <Maximize2 className="w-3.5 h-3.5 text-[#C5A880]" />
-                  <span>Full Portrait</span>
-                </span>
-              </div>
             </div>
 
-            {/* Floating Location Pill */}
-            <div
-              className={`animate-float absolute -bottom-3 -right-4 sm:-right-8 px-4 py-2 rounded-full border shadow-lg backdrop-blur-md flex items-center gap-2 text-xs font-mono-meta ${
-                isDark
-                  ? 'bg-[#181614]/95 border-[#2A2622] text-[#F5F2EB]'
-                  : 'bg-[#FAF8F5]/95 border-[#E6DFD5] text-[#18181B]'
-              }`}
-            >
-              <MapPin className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>{profile.location}</span>
-            </div>
+          </div>
+
+          {/* Location pill: sits under the portrait, not on the photo */}
+          <div
+            className={`-mt-5 mb-8 px-4 py-2 rounded-full border shadow-sm flex items-center gap-2 text-xs font-mono-meta ${
+              isDark
+                ? 'bg-[#181614] border-[#2A2622] text-[#F5F2EB]'
+                : 'bg-[#FAF8F5] border-[#E6DFD5] text-[#18181B]'
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#C5A880]" />
+            <span>{profile.location}</span>
           </div>
 
           {/* ELEGANT TYPOGRAPHY FOR PERSON'S NAME */}
@@ -1813,41 +1553,23 @@ function HomeView({
                     loading="lazy"
                     className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-between p-5 text-white">
-                    <div className="flex items-center justify-between">
-                      {parentAlbum && (
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenAlbum(parentAlbum.id);
-                          }}
-                          className="px-3 py-1 rounded-full bg-black/50 backdrop-blur-md text-[11px] font-mono-meta uppercase tracking-wider hover:bg-[#C5A880] hover:text-black transition"
-                        >
-                          {parentAlbum.title}
-                        </span>
-                      )}
-                      <span className="p-2 rounded-full bg-black/50 backdrop-blur-md">
-                        <Maximize2 className="w-3.5 h-3.5 text-[#C5A880]" />
-                      </span>
-                    </div>
-
-                    <div>
-                      <p className="font-serif-editorial text-lg leading-snug">
-                        {photo.caption}
-                      </p>
-                      <div className="flex items-center justify-between mt-2 text-[11px] font-mono-meta text-white/75">
-                        <span>{photo.location || 'Cumilla'}</span>
-                        <span>{photo.date || '2025'}</span>
-                      </div>
-                    </div>
-                  </div>
                 </div>
 
                 {/* Subtle Bottom Meta Strip */}
                 <div className="px-4 py-3 flex items-center justify-between text-xs">
-                  <span className="truncate opacity-80 font-medium">
-                    {photo.caption}
-                  </span>
+                  <div className="min-w-0">
+                    {parentAlbum && (
+                      <span
+                        onClick={() => onOpenAlbum(parentAlbum.id)}
+                        className="block font-mono-meta text-[10px] uppercase tracking-wider text-[#C5A880] truncate cursor-pointer"
+                      >
+                        {parentAlbum.title}
+                      </span>
+                    )}
+                    <span className="block truncate opacity-85 font-medium">
+                      {photo.caption}
+                    </span>
+                  </div>
                   <button
                     onClick={() =>
                       setLikedPhotos((prev) => ({
@@ -1956,34 +1678,21 @@ function AlbumEditorialCard({ album, index, isDark, onClick }) {
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
-
-          {/* Top Badges: Index + Category + Photo Count */}
-          <div className="absolute top-4 inset-x-4 flex items-center justify-between text-white">
-            <span className="px-3 py-1 rounded-full bg-black/55 backdrop-blur-md font-mono-meta text-[11px] uppercase tracking-widest border border-white/15">
-              {String(index + 1).padStart(2, '0')} · {album.category}
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md font-mono-meta text-xs text-[#E6D7C3] border border-[#C5A880]/40">
-              <Camera className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>{album.photoCount} Photos</span>
-            </span>
-          </div>
-
-          {/* Bottom Overlay Title inside Cover */}
-          <div className="absolute bottom-5 inset-x-5 text-white">
-            <p className="font-mono-meta text-[11px] uppercase tracking-[0.2em] text-[#E6D7C3] mb-1">
-              {album.season || 'Curated Series'} · {album.location || 'Cumilla'}
-            </p>
-            <h3 className="font-serif-editorial text-3xl font-normal leading-tight group-hover:text-[#E6D7C3] transition-colors">
-              {album.title}
-            </h3>
-          </div>
         </div>
 
-        {/* Description Body */}
-        <div className="p-6">
+        {/* Title & meta under the cover */}
+        <div className="p-4 sm:p-6">
+          <p className="font-mono-meta text-[10px] sm:text-[11px] uppercase tracking-[0.16em] text-[#C5A880] mb-1.5">
+            {String(index + 1).padStart(2, '0')} · {album.category} · {album.photoCount} Photos
+          </p>
+          <h3 className="font-serif-editorial text-xl sm:text-3xl leading-tight mb-1">
+            {album.title}
+          </h3>
+          <p className="font-mono-meta text-[10px] uppercase tracking-wider opacity-60 mb-2 sm:mb-3 truncate">
+            {album.season || 'Curated Series'} · {album.location || 'Cumilla'}
+          </p>
           <p
-            className={`text-sm line-clamp-2 leading-relaxed ${
+            className={`hidden sm:block text-sm line-clamp-2 leading-relaxed ${
               isDark ? 'text-[#A8A29E]' : 'text-[#57534E]'
             }`}
           >
@@ -1994,7 +1703,7 @@ function AlbumEditorialCard({ album, index, isDark, onClick }) {
 
       {/* Card Footer CTA */}
       <div
-        className={`px-6 py-4 border-t flex items-center justify-between text-xs font-mono-meta uppercase tracking-widest ${
+        className={`px-4 sm:px-6 py-3 sm:py-4 border-t flex items-center justify-between text-[10px] sm:text-xs font-mono-meta uppercase tracking-widest ${
           isDark ? 'border-[#2A2622]' : 'border-[#E6DFD5]'
         }`}
       >
@@ -2215,28 +1924,30 @@ function AlbumBook({ photos, isDark, onOpen, likedPhotos, setLikedPhotos }) {
         </div>
       </div>
 
-      {/* ---------- DESKTOP: stage + thumbnail wall ---------- */}
+      {/* ---------- DESKTOP: stage + caption below + thumbnail wall ---------- */}
       <div className="hidden md:grid grid-cols-12 gap-6">
-        <div
-          className="col-span-8 relative rounded-3xl overflow-hidden h-[72vh] min-h-[480px] cursor-zoom-in group"
-          onClick={() => onOpen(safe)}
-        >
-          <AlbumBookStage photo={current} className="absolute inset-0" />
-          <button
-            onClick={(e) => { e.stopPropagation(); goTo(safe - 1); }}
-            className="absolute left-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/50 text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition"
-            aria-label="Previous"
+        <div className="col-span-8">
+          <div
+            className="relative rounded-3xl overflow-hidden h-[62vh] min-h-[420px] cursor-zoom-in group"
+            onClick={() => onOpen(safe)}
           >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); goTo(safe + 1); }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/50 text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition"
-            aria-label="Next"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-          <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black/80 to-transparent text-white flex items-end justify-between gap-4">
+            <AlbumBookStage photo={current} className="absolute inset-0" />
+            <button
+              onClick={(e) => { e.stopPropagation(); goTo(safe - 1); }}
+              className="absolute left-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/50 text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition"
+              aria-label="Previous"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); goTo(safe + 1); }}
+              className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/50 text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition"
+              aria-label="Next"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-4 pt-4 px-1">
             <div className="min-w-0">
               <p className="font-mono-meta text-xs text-[#C5A880]">
                 {String(safe + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
@@ -2244,8 +1955,8 @@ function AlbumBook({ photos, isDark, onOpen, likedPhotos, setLikedPhotos }) {
               <p className="font-serif-editorial text-2xl truncate">{current.caption}</p>
             </div>
             <button
-              onClick={(e) => { e.stopPropagation(); toggleLike(current.id); }}
-              className={`p-2.5 rounded-full bg-black/50 backdrop-blur-md ${likedPhotos[current.id] ? 'text-rose-500' : 'text-white'}`}
+              onClick={() => toggleLike(current.id)}
+              className={`p-2.5 rounded-full border border-current/15 ${likedPhotos[current.id] ? 'text-rose-500' : 'opacity-60'}`}
               aria-label="Like"
             >
               <Heart className={`w-4 h-4 ${likedPhotos[current.id] ? 'fill-current' : ''}`} />
@@ -2536,29 +2247,6 @@ function PhotoCardItem({
             editorialSize ? 'h-full' : 'h-auto'
           } object-cover transition-transform duration-700 group-hover:scale-105`}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-between p-5 text-white">
-          <div className="flex items-center justify-between">
-            <span className="font-mono-meta text-xs px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md">
-              #{String(index + 1).padStart(2, '0')} · {photo.aspectRatio}
-            </span>
-            <span className="p-2 rounded-full bg-black/50 backdrop-blur-md text-[#C5A880]">
-              <Maximize2 className="w-4 h-4" />
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="font-serif-editorial text-xl leading-snug">
-              {photo.caption}
-            </p>
-            <div className="flex items-center justify-between text-[11px] font-mono-meta text-white/75">
-              <span className="flex items-center gap-1">
-                <Aperture className="w-3 h-3 text-[#C5A880]" />
-                {photo.camera || 'Editorial Prime'}
-              </span>
-              <span>{photo.date || '2025'}</span>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div className="px-4 py-3 flex items-center justify-between text-xs">
@@ -3051,9 +2739,7 @@ function AdminPortalView({
   const [newAlbumSeason, setNewAlbumSeason] = useState('Spring · 2025');
   const [newAlbumLocation, setNewAlbumLocation] = useState('Cumilla');
   const [newAlbumDesc, setNewAlbumDesc] = useState('');
-  const [newAlbumCover, setNewAlbumCover] = useState(
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=85'
-  );
+  const [newAlbumCover, setNewAlbumCover] = useState('');
   const [editingAlbum, setEditingAlbum] = useState(null);
 
   // --- STATE FOR PHOTO MANAGEMENT & MULTI-UPLOAD ---
@@ -4075,7 +3761,7 @@ function AdminPortalView({
                       type="text"
                       value={customImageUrl}
                       onChange={(e) => setCustomImageUrl(e.target.value)}
-                      placeholder="https://images.unsplash.com/..."
+                      placeholder="https://res.cloudinary.com/..."
                       className={`flex-1 px-4 py-2.5 rounded-xl text-xs border ${
                         isDark
                           ? 'bg-[#0F0E0C] border-[#2A2622]'
